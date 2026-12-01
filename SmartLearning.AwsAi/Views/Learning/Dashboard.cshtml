@@ -1,0 +1,361 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="container mt-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2>Hi, @Model.User.Name! 👋</h2>
+            <p class="text-muted">Preparing for: <strong>@Model.SelectedCertification.Name</strong> (@Model.SelectedCertification.Provider)</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <form asp-action="Onboarding" method="get" class="d-inline me-2">
+                <button type="submit" class="btn btn-outline-secondary">Update Profile</button>
+            </form>
+
+            <form id="aiProviderForm" class="d-inline">
+                <label class="form-label me-1 small">AI Model:</label>
+                <select id="aiProviderSelect" name="aiProvider" class="form-control form-control-sm d-inline" style="width: auto;">
+                    <option value="OpenAI">OpenAI (ChatGPT)</option>
+                    <option value="Anthropic">Anthropic (Claude)</option>
+                    <option value="Google">Google (Gemini)</option>
+                </select>
+                <button type="button" id="setAiProviderBtn" class="btn btn-sm btn-outline-primary ms-1">Apply</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5>Certification: @Model.SelectedCertification.Name</h5>
+                    <p class="mb-0 text-muted">@Model.SelectedCertification.Description</p>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Exam Domain</th>
+                                    <th>Weight</th>
+                                    <th>Attempted</th>
+                                    <th>Correct</th>
+                                    <th>Mastery</th>
+                                    <th>Difficulty</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var domain in Model.SelectedCertification.Domains)
+                                {
+                                    var mastery = Model.User.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key) ?? new DomainMastery { Domain = domain.Key };
+                                    var percentage = mastery.QuestionsAttempted > 0 ? (double)mastery.QuestionsCorrect / mastery.QuestionsAttempted * 100 : 0;
+                                    <tr>
+                                        <td>@domain.Title</td>
+                                        <td>@domain.Weight%</td>
+                                        <td>@mastery.QuestionsAttempted</td>
+                                        <td>@mastery.QuestionsCorrect</td>
+                                        <td><span class="badge @(percentage >= 80 ? "bg-success" : percentage >= 60 ? "bg-warning text-dark" : "bg-danger")">@percentage:F1%</span></td>
+                                        <td>@mastery.CurrentDifficulty / 5</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5>Today's Challenge</h5>
+                    <p class="mb-0 text-muted">Answer a question, review the explanation and references, then move to the next one.</p>
+                </div>
+                <div class="card-body">
+                    @if (Model.Questions.Any())
+                    {
+                        <div class="row g-3">
+                            @foreach (var q in Model.Questions.Take(5))
+                            {
+                                <div class="col-md-4 col-sm-6">
+                                    <div class="card h-100 question-card" id="card-@q.Id" data-domain="@q.Domain" data-difficulty="@q.Difficulty">
+                                        <div class="card-body">
+                                            <h6 class="text-muted">@ExamDomains.TitleFor(q.Domain)</h6>
+                                            <h5 class="card-title">@q.QuestionText</h5>
+                                            <ol class="list-group list-group-flush mb-3">
+                                                @for (int i = 0; i < q.Options.Count && i < 4; i++)
+                                                {
+                                                    <li class="list-group-item border-0 p-2">
+                                                        <label class="form-check-label d-block mb-0">
+                                                            <input type="radio" name="@("answer" + q.Id)" value="@i" class="form-check-input me-2" /> @q.Options[i]
+                                                        </label>
+                                                    </li>
+                                                }
+                                            </ol>
+                                            <button type="button" class="btn btn-sm btn-primary submit-answer"
+                                                    data-question-id="@q.Id"
+                                                    data-domain="@q.Domain"
+                                                    data-difficulty="@q.Difficulty"
+                                                    data-correct="@q.CorrectAnswer"
+                                                    data-explanation="@q.Explanation"
+                                                    data-source="@q.Source"
+                                                    data-source-ref="@q.SourceReference"
+                                                    data-references="@(System.Text.Json.JsonSerializer.Serialize(q.References ?? new List<ReferenceLink>()))">
+                                                Check Answer
+                                            </button>
+                                            <span id="status-@q.Id" class="badge bg-success ms-2 d-none">Answered ✓</span>
+                                        </div>
+                                        <div class="card-footer text-muted small">
+                                            Difficulty @q.Difficulty / 5 • @q.Source
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-center text-muted">No questions yet. Let's get started!</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Answer Feedback Modal -->
+    <div class="modal fade" id="answerModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Answer Result</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="answerResult"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="nextQuestionBtn">Next Question</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const modal = new bootstrap.Modal(document.getElementById('answerModal'));
+            const modalBody = document.getElementById('answerResult');
+            const nextBtn = document.getElementById('nextQuestionBtn');
+
+            // Track the card currently being answered so "Next Question" refreshes the right card.
+            let currentCardEl = null;
+            let currentDomain = null;
+            let currentDifficulty = null;
+
+            function escapeHtml(text) {
+                if (!text) return '';
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            function buildCardHtml(q) {
+                const refs = q.References || [];
+                let optionsHtml = '';
+                for (let i = 0; i < (q.Options || []).length && i < 4; i++) {
+                    optionsHtml += `
+<li class="list-group-item border-0 p-2">
+    <label class="form-check-label d-block mb-0">
+        <input type="radio" name="answer${q.Id}" value="${i}" class="form-check-input me-2" /> ${escapeHtml(q.Options[i])}
+    </label>
+</li>`;
+                }
+                return `
+<div class="card-body">
+    <h6 class="text-muted">${escapeHtml(q.Domain)}</h6>
+    <h5 class="card-title">${escapeHtml(q.QuestionText)}</h5>
+    <ol class="list-group list-group-flush mb-3">${optionsHtml}</ol>
+    <button type="button" class="btn btn-sm btn-primary submit-answer"
+            data-question-id="${q.Id}"
+            data-domain="${q.Domain}"
+            data-difficulty="${q.Difficulty}"
+            data-correct="${escapeHtml(q.CorrectAnswer)}"
+            data-explanation="${escapeHtml(q.Explanation)}"
+            data-source="${escapeHtml(q.Source)}"
+            data-source-ref="${escapeHtml(q.SourceReference)}"
+            data-references='${JSON.stringify(refs)}'>
+        Check Answer
+    </button>
+    <span id="status-${q.Id}" class="badge bg-success ms-2 d-none">Answered ✓</span>
+</div>
+<div class="card-footer text-muted small">
+    Difficulty ${q.Difficulty} / 5 • ${escapeHtml(q.Source)}
+</div>`;
+            }
+
+            function disableCard(cardEl) {
+                cardEl.querySelectorAll('input[type="radio"]').forEach(r => r.disabled = true);
+                const btn = cardEl.querySelector('.submit-answer');
+                if (btn) { btn.disabled = true; btn.classList.replace('btn-primary', 'btn-outline-secondary'); }
+                const badge = cardEl.querySelector('.badge.bg-success');
+                if (badge) badge.classList.remove('d-none');
+            }
+
+            function enableCard(cardEl) {
+                cardEl.querySelectorAll('input[type="radio"]').forEach(r => { r.disabled = false; r.checked = false; });
+                const btn = cardEl.querySelector('.submit-answer');
+                if (btn) { btn.disabled = false; btn.classList.replace('btn-outline-secondary', 'btn-primary'); }
+                const badge = cardEl.querySelector('.badge.bg-success');
+                if (badge) badge.classList.add('d-none');
+            }
+
+            function attachSubmitHandlers() {
+                document.querySelectorAll('.submit-answer').forEach(btn => {
+                    const newBtn = btn.cloneNode(true);
+                    btn.parentNode.replaceChild(newBtn, btn);
+                    newBtn.addEventListener('click', async function () {
+                        const cardEl = this.closest('.question-card');
+                        const questionId = this.dataset.questionId;
+                        const domain = this.dataset.domain;
+                        const difficulty = this.dataset.difficulty;
+                        const correctAnswer = this.dataset.correct;
+                        const explanation = this.dataset.explanation;
+                        const source = this.dataset.source;
+                        const sourceRef = this.dataset.sourceRef;
+                        const references = JSON.parse(this.dataset.references || '[]');
+
+                        const selected = document.querySelector(`input[name="answer${questionId}"]:checked`);
+                        if (!selected) {
+                            alert('Please select an answer first.');
+                            return;
+                        }
+                        const userAnswerText = selected.parentElement.textContent.trim();
+
+                        currentCardEl = cardEl;
+                        currentDomain = domain;
+                        currentDifficulty = parseInt(difficulty);
+                        disableCard(cardEl);
+
+                        try {
+                            const response = await fetch('/Answer/Submit', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                                },
+                                body: JSON.stringify({
+                                    questionId,
+                                    domain,
+                                    difficulty: currentDifficulty,
+                                    userAnswer: userAnswerText,
+                                    correctAnswer,
+                                    explanation,
+                                    source,
+                                    sourceReference: sourceRef,
+                                    references
+                                })
+                            });
+                            if (!response.ok) throw new Error('Failed to submit');
+                            const data = await response.json();
+
+                            let html = '';
+                            if (data.correct) html += '<div class="alert alert-success"><h5>✅ Correct!</h5></div>';
+                            else html += '<div class="alert alert-danger"><h5>❌ Incorrect</h5></div>';
+                            html += `<div class="mb-3"><strong>Explanation:</strong> ${escapeHtml(data.explanation)}</div>`;
+                            if (data.sourceReference) {
+                                html += `<div class="mb-3"><strong>Source:</strong> ${escapeHtml(data.source)}`;
+                                if (data.sourceReference) html += ` - ${escapeHtml(data.sourceReference)}`;
+                                html += '</div>';
+                            }
+                            if (data.references && data.references.length > 0) {
+                                html += '<div class="mb-3"><strong>Further Reading:</strong><ul>';
+                                data.references.forEach(ref => {
+                                    html += `<li><a href="${escapeHtml(ref.Url)}" target="_blank">${escapeHtml(ref.Title)}</a></li>`;
+                                });
+                                html += '</ul></div>';
+                            }
+                            if (data.mastery) {
+                                html += `<div class="card bg-light"><div class="card-body">
+                                    <strong>Updated Mastery for ${CertDomains[data.mastery.domain]?.title || data.mastery.domain}:</strong><br>
+                                    Score: ${(data.mastery.score * 100).toFixed(1)}% • Difficulty: ${data.mastery.difficulty}/5 • Questions: ${data.mastery.correct}/${data.mastery.attempted}
+                                </div></div>`;
+                                currentDifficulty = data.mastery.difficulty;
+                            }
+                            modalBody.innerHTML = html;
+                            modal.show();
+                        } catch (err) {
+                            console.error(err);
+                            alert('Error submitting answer. Please try again.');
+                            enableCard(cardEl);
+                            currentCardEl = null;
+                        }
+                    });
+                });
+            }
+
+            attachSubmitHandlers();
+
+            nextBtn.addEventListener('click', async function () {
+                modal.hide();
+                if (!currentCardEl || !currentDomain) return;
+
+                const newDifficulty = currentDifficulty ?? 1;
+                try {
+                    const response = await fetch(`/Learning/NextQuestion?domain=${encodeURIComponent(currentDomain)}&difficulty=${newDifficulty}`);
+                    if (!response.ok) throw new Error('Failed to get next question');
+                    const data = await response.json();
+                    const q = data.question;
+                    if (!q) throw new Error('No question returned');
+
+                    currentCardEl.setAttribute('data-domain', q.domain);
+                    currentCardEl.setAttribute('data-difficulty', q.difficulty);
+                    currentCardEl.innerHTML = buildCardHtml(q);
+                    attachSubmitHandlers();
+                    enableCard(currentCardEl);
+                } catch (err) {
+                    console.error(err);
+                    alert('Could not load next question. Please refresh the page.');
+                    enableCard(currentCardEl);
+                }
+                currentCardEl = null;
+                currentDomain = null;
+                currentDifficulty = null;
+            });
+
+            // AI Provider switch
+            const aiSelect = document.getElementById('aiProviderSelect');
+            const setBtn = document.getElementById('setAiProviderBtn');
+            const currentProvider = '@(User.FindFirst("SelectedAiProvider")?.Value ?? "OpenAI")';
+            if (aiSelect) aiSelect.value = currentProvider;
+
+            if (setBtn) {
+                setBtn.addEventListener('click', async function () {
+                    const provider = aiSelect.value;
+                    try {
+                        const response = await fetch('/Learning/SetAiProvider', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                            body: 'provider=' + encodeURIComponent(provider)
+                        });
+                        if (response.ok) {
+                            alert('AI provider switched to ' + provider);
+                        } else {
+                            alert('Failed to switch AI provider.');
+                        }
+                    } catch (e) {
+                        alert('Error switching AI provider.');
+                    }
+                });
+            }
+        });
+
+        // Domain title lookup for display
+        const CertDomains = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectedCertification.Domains.ToDictionary(d => d.Key, d => new { title = d.Title })));
+    </script>
+}

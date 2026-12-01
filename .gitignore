@@ -1,0 +1,58 @@
+# =================
+# .NET / ASP.NET Core
+# =================
+
+# Build output
+bin/
+obj/
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Publish output
+publish/
+Publish/
+
+# ReSharper / Rider
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# NuGet
+*.nupkg
+nuget.props
+nuget.targets
+
+# Test output
+*.TestResults*
+*.trx
+
+# Temporary files
+*.tmp
+*.temp
+*~
+.#*
+*.log
+
+# =================
+# Secrets / configuration (do NOT commit real keys)
+# =================
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+appsettings.local.json
+secrets.json
+
+# =================
+# Operating system
+# =================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
