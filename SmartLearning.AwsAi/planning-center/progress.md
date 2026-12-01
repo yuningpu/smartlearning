@@ -75,6 +75,7 @@ Pushed to https://github.com/yuningpu/smartlearning (master branch). `appsetting
 - Header buttons wrapping to two lines: shortened labels (OpenAI/Claude/Gemini) to fit on one row.
 - Login via email: changed to username-based auth.
 - Footer removed: removed from layout entirely.
+- NextQuestion returned same question repeatedly: MockAiProvider returns same text for same domain+difficulty. Fixed by checking generated question text against all existing user questions before accepting, and trying higher difficulties (up to 5) until a unique question is found.
 
 ## Files changed since start
 

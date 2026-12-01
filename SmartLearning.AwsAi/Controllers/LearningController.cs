@@ -286,33 +286,53 @@ public class LearningController : Controller
         if (user == null) return NotFound();
 
         var domainContext = $"User has experience with: {string.Join(", ", user.AwsServicesExposed)}, prior certs: {string.Join(", ", user.PriorCerts)}, experience level: {user.ExperienceLevel}.";
+
+        // Get all existing question texts for this user to avoid repeating
+        var existingQuestions = await _questionRepository.GetByUserAsync(userId);
+        var existingTexts = existingQuestions
+            .Select(q => q.QuestionText)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         Question? q = null;
-        try
+        // Try the user's current difficulty first, then harder ones, so mastered users get fresh questions
+        for (int diff = difficulty; diff <= 5; diff++)
         {
-            q = await _questionService.GenerateQuestionAsync(domain, difficulty, domainContext);
-        }
-        catch
-        {
-            q = null;
-        }
-        if (q == null)
-        {
-            var mock = new MockAiProvider("OpenAI");
-            var mockContent = await mock.CompleteAsync("You are an expert AWS Certified AI Practitioner exam tutor.", BuildMockPrompt(domain, difficulty, domainContext));
-            using var doc = System.Text.Json.JsonDocument.Parse(mockContent);
-            var root = doc.RootElement;
-            q = new Question
+            Question? candidate = null;
+            try
             {
-                Domain = domain,
-                Difficulty = difficulty,
-                QuestionText = root.GetProperty("question").GetString() ?? string.Empty,
-                Options = root.GetProperty("options").EnumerateArray().Select(o => o.GetString() ?? string.Empty).ToList(),
-                CorrectAnswer = root.GetProperty("correctAnswer").GetString() ?? string.Empty,
-                Explanation = root.GetProperty("explanation").GetString() ?? string.Empty,
-                Source = root.TryGetProperty("source", out var s) ? s.GetString() ?? "Mock" : "Mock",
-                SourceReference = root.TryGetProperty("sourceReference", out var sr) ? sr.GetString() ?? string.Empty : string.Empty,
-            };
+                candidate = await _questionService.GenerateQuestionAsync(domain, diff, domainContext);
+            }
+            catch
+            {
+                candidate = null;
+            }
+            if (candidate == null)
+            {
+                var mock = new MockAiProvider("OpenAI");
+                var mockContent = await mock.CompleteAsync("You are an expert AWS Certified AI Practitioner exam tutor.", BuildMockPrompt(domain, diff, domainContext));
+                using var doc = System.Text.Json.JsonDocument.Parse(mockContent);
+                var root = doc.RootElement;
+                candidate = new Question
+                {
+                    Domain = domain,
+                    Difficulty = diff,
+                    QuestionText = root.GetProperty("question").GetString() ?? string.Empty,
+                    Options = root.GetProperty("options").EnumerateArray().Select(o => o.GetString() ?? string.Empty).ToList(),
+                    CorrectAnswer = root.GetProperty("correctAnswer").GetString() ?? string.Empty,
+                    Explanation = root.GetProperty("explanation").GetString() ?? string.Empty,
+                    Source = root.TryGetProperty("source", out var s) ? s.GetString() ?? "Mock" : "Mock",
+                    SourceReference = root.TryGetProperty("sourceReference", out var sr) ? sr.GetString() ?? string.Empty : string.Empty,
+                };
+            }
+
+            if (candidate != null && !existingTexts.Contains(candidate.QuestionText))
+            {
+                q = candidate;
+                q.Difficulty = diff;
+                break;
+            }
         }
+
         if (q != null)
         {
             q.UserId = user.Id;
@@ -322,11 +342,13 @@ public class LearningController : Controller
                 await _questionRepository.SaveAsync(q);
             }
             catch { /* best-effort persistence */ }
+
+            _log.Info("Question", $"Generated next question for {domain} (difficulty {q.Difficulty})", $"UserId={userId}, QuestionId={q.Id}");
+
+            return Json(new { question = q });
         }
 
-        _log.Info("Question", $"Generated next question for {domain} (difficulty {difficulty})", $"UserId={userId}, QuestionId={q?.Id}");
-
-        return Json(new { question = q });
+        return Json(new { question = (Question?)null });
     }
 
     private static string BuildMockPrompt(string domain, int difficulty, string context)

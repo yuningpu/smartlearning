@@ -73,14 +73,14 @@
         <div class="col-12">
             <div class="card">
                 <div class="card-header bg-light">
-                    <h5>Today's Challenge</h5>
+                    <h5>Challenge questions</h5>
                     <p class="mb-0 text-muted">Answer a question, review the explanation and references, then move to the next one.</p>
                 </div>
                 <div class="card-body">
                     @if (Model.Questions.Any())
                     {
                         <div class="row g-3">
-                            @foreach (var q in Model.Questions.Take(5))
+                            @foreach (var q in Model.Questions.Take(3))
                             {
                                 <div class="col-md-4 col-sm-6">
                                     <div class="card h-100 question-card" id="card-@q.Id" data-domain="@q.Domain" data-difficulty="@q.Difficulty">
@@ -168,36 +168,48 @@
             }
 
             function buildCardHtml(q) {
-                const refs = q.references || [];
+                // Support both camelCase and PascalCase JSON property names.
+                const id = q.id ?? q.Id;
+                const domain = q.domain ?? q.Domain;
+                const difficulty = q.difficulty ?? q.Difficulty;
+                const questionText = q.questionText ?? q.QuestionText;
+                const options = q.options ?? q.Options ?? [];
+                const correctAnswer = q.correctAnswer ?? q.CorrectAnswer;
+                const explanation = q.explanation ?? q.Explanation;
+                const source = q.source ?? q.Source;
+                const sourceReference = q.sourceReference ?? q.SourceReference ?? '';
+                const refs = q.references ?? q.References ?? [];
+
                 let optionsHtml = '';
-                for (let i = 0; i < (q.options || []).length && i < 4; i++) {
+                for (let i = 0; i < options.length && i < 4; i++) {
                     optionsHtml += `
 <li class="list-group-item border-0 p-2">
     <label class="form-check-label d-block mb-0">
-        <input type="radio" name="answer${q.id}" value="${i}" class="form-check-input me-2" /> ${escapeHtml(q.options[i])}
+        <input type="radio" name="answer${id}" value="${i}" class="form-check-input me-2" /> ${escapeHtml(options[i])}
     </label>
 </li>`;
                 }
                 return `
 <div class="card-body">
-    <h6 class="text-muted">${escapeHtml(q.domain)}</h6>
-    <h5 class="card-title">${escapeHtml(q.questionText)}</h5>
+    <h6 class="text-muted">${escapeHtml(domain)}</h6>
+    <h5 class="card-title">${escapeHtml(questionText)}</h5>
     <ol class="list-group list-group-flush mb-3">${optionsHtml}</ol>
     <button type="button" class="btn btn-sm btn-primary submit-answer"
-            data-question-id="${q.id}"
-            data-domain="${q.domain}"
-            data-difficulty="${q.difficulty}"
-            data-correct="${escapeHtml(q.correctAnswer)}"
-            data-explanation="${escapeHtml(q.explanation)}"
-            data-source="${escapeHtml(q.source)}"
-            data-source-ref="${escapeHtml(q.sourceReference)}"
+            data-question-id="${id}"
+            data-domain="${domain}"
+            data-difficulty="${difficulty}"
+            data-correct="${escapeHtml(correctAnswer)}"
+            data-explanation="${escapeHtml(explanation)}"
+            data-source="${escapeHtml(source)}"
+            data-source-ref="${escapeHtml(sourceReference)}"
             data-references='${JSON.stringify(refs)}'>
         Check Answer
     </button>
-    <span id="status-${q.id}" class="badge bg-success ms-2 d-none">Answered ✓</span>
+    <span class="badge bg-primary ms-2">Difficulty ${difficulty} / 5</span>
+    <span id="status-${id}" class="badge bg-success ms-2 d-none">Answered ✓</span>
 </div>
 <div class="card-footer text-muted small">
-    Difficulty ${q.difficulty} / 5 • ${escapeHtml(q.source)}
+    ${escapeHtml(source)}
 </div>`;
             }
 
