@@ -105,6 +105,10 @@ public class LearningController : Controller
         // Load existing questions for this user so we don't repeat correctly answered ones.
         var existingQuestions = await _questionRepository.GetByUserAsync(userId);
 
+        // Per-domain preferences (default: enabled, min difficulty 1).
+        DomainPreference Pref(string key) => user.DomainPreferences.FirstOrDefault(p => p.Domain == key)
+            ?? new DomainPreference { Domain = key, IsEnabled = true, MinDifficulty = 1 };
+
         var correctlyAnsweredIds = existingQuestions
             .Where(q => q.IsAnswered && q.IsCorrect)
             .Select(q => q.Id)
@@ -116,6 +120,7 @@ public class LearningController : Controller
 
         var showableExisting = existingQuestions
             .Where(q => !correctlyAnsweredIds.Contains(q.Id))
+            .Where(q => Pref(q.Domain).IsEnabled && q.Difficulty >= Pref(q.Domain).MinDifficulty)
             .ToList();
 
         var questions = new List<Question>();
@@ -126,18 +131,23 @@ public class LearningController : Controller
             .GroupBy(q => q.Domain)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        // Generate fresh questions for domains that don't have any showable ones yet.
+        // Generate fresh questions for enabled domains that don't have any showable ones yet.
         var generatedTexts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var domain in certification.Domains)
         {
+            var pref = Pref(domain.Key);
+            if (!pref.IsEnabled) continue; // user unchecked this domain
+
             var hasShowable = domainsWithShowable.TryGetValue(domain.Key, out var count) && count > 0;
             if (hasShowable) continue;
 
             var domainContext = $"User has experience with: {string.Join(", ", user.AwsServicesExposed)}, prior certs: {string.Join(", ", user.PriorCerts)}, experience level: {user.ExperienceLevel}.";
-            int startDifficulty = user.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key)?.CurrentDifficulty ?? 1;
+            // Respect both the adaptive current difficulty and the user's minimum difficulty.
+            int adaptiveDifficulty = user.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key)?.CurrentDifficulty ?? 1;
+            int startDifficulty = Math.Max(pref.MinDifficulty, adaptiveDifficulty);
 
             Question? generated = null;
-            // Try the user's current difficulty first, then harder ones, so mastered users get fresh questions.
+            // Try the starting difficulty first, then harder ones, so mastered users get fresh questions.
             for (int diff = startDifficulty; diff <= 5; diff++)
             {
                 Question? candidate = null;
@@ -200,6 +210,43 @@ public class LearningController : Controller
             Questions = questions,
             SelectedCertification = certification,
         });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveDomainPreferences(IFormCollection form)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var user = await _userRepository.GetByIdAsync(userId!);
+        if (user == null) return NotFound();
+
+        var certKey = user.SelectedCertificationKey ?? CertificationRegistry.Default.Key;
+        var certification = CertificationRegistry.Get(certKey) ?? CertificationRegistry.Default;
+
+        var prefs = new List<DomainPreference>();
+        foreach (var domain in certification.Domains)
+        {
+            var enabled = form.ContainsKey($"enabled_{domain.Key}");
+            var minDiff = int.TryParse(form[$"minDiff_{domain.Key}"].ToString(), out var md) ? md : 1;
+            if (minDiff < 1) minDiff = 1;
+            if (minDiff > 5) minDiff = 5;
+
+            prefs.Add(new DomainPreference
+            {
+                Domain = domain.Key,
+                IsEnabled = enabled,
+                MinDifficulty = minDiff,
+            });
+        }
+
+        user.DomainPreferences = prefs;
+        await _userRepository.UpsertAsync(user);
+
+        _log.Info("Settings", $"User updated domain preferences", $"UserId={user.Id}");
+
+        return RedirectToAction("Dashboard");
     }
 
     [HttpGet]
@@ -287,6 +334,10 @@ public class LearningController : Controller
 
         var domainContext = $"User has experience with: {string.Join(", ", user.AwsServicesExposed)}, prior certs: {string.Join(", ", user.PriorCerts)}, experience level: {user.ExperienceLevel}.";
 
+        // Respect the user's minimum difficulty for this domain.
+        var pref = user.DomainPreferences.FirstOrDefault(p => p.Domain == domain);
+        int startDifficulty = Math.Max(difficulty, pref?.MinDifficulty ?? 1);
+
         // Get all existing question texts for this user to avoid repeating
         var existingQuestions = await _questionRepository.GetByUserAsync(userId);
         var existingTexts = existingQuestions
@@ -294,8 +345,8 @@ public class LearningController : Controller
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         Question? q = null;
-        // Try the user's current difficulty first, then harder ones, so mastered users get fresh questions
-        for (int diff = difficulty; diff <= 5; diff++)
+        // Try the starting difficulty first, then harder ones, so mastered users get fresh questions
+        for (int diff = startDifficulty; diff <= 5; diff++)
         {
             Question? candidate = null;
             try

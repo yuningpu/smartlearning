@@ -35,35 +35,62 @@
                     <p class="mb-0 text-muted">@Model.SelectedCertification.Description</p>
                 </div>
                 <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-sm">
-                            <thead>
-                                <tr>
-                                    <th>Exam Domain</th>
-                                    <th>Weight</th>
-                                    <th>Attempted</th>
-                                    <th>Correct</th>
-                                    <th>Mastery</th>
-                                    <th>Difficulty</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var domain in Model.SelectedCertification.Domains)
-                                {
-                                    var mastery = Model.User.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key) ?? new DomainMastery { Domain = domain.Key };
-                                    var percentage = mastery.QuestionsAttempted > 0 ? (double)mastery.QuestionsCorrect / mastery.QuestionsAttempted * 100 : 0;
+                    <form asp-action="SaveDomainPreferences" method="post">
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
                                     <tr>
-                                        <td>@domain.Title</td>
-                                        <td>@domain.Weight%</td>
-                                        <td>@mastery.QuestionsAttempted</td>
-                                        <td>@mastery.QuestionsCorrect</td>
-                                        <td><span class="badge @(percentage >= 80 ? "bg-success" : percentage >= 60 ? "bg-warning text-dark" : "bg-danger")">@percentage:F1%</span></td>
-                                        <td>@mastery.CurrentDifficulty / 5</td>
+                                        <th style="width:44px;">Include</th>
+                                        <th>Exam Domain</th>
+                                        <th>Weight</th>
+                                        <th>Attempted</th>
+                                        <th>Correct</th>
+                                        <th>Mastery</th>
+                                        <th>Difficulty</th>
+                                        <th style="width:130px;">Min Difficulty</th>
                                     </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody>
+                                    @foreach (var domain in Model.SelectedCertification.Domains)
+                                    {
+                                        var mastery = Model.User.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key) ?? new DomainMastery { Domain = domain.Key };
+                                        var pref = Model.User.DomainPreferences.FirstOrDefault(p => p.Domain == domain.Key) ?? new DomainPreference { Domain = domain.Key, IsEnabled = true, MinDifficulty = 1 };
+                                        var percentage = mastery.QuestionsAttempted > 0 ? (double)mastery.QuestionsCorrect / mastery.QuestionsAttempted * 100 : 0;
+                                        <tr>
+                                            <td>
+                                                <input type="checkbox" class="form-check-input" name="enabled_@domain.Key" value="true" @(pref.IsEnabled ? "checked" : "") />
+                                            </td>
+                                            <td>@domain.Title</td>
+                                            <td>@domain.Weight%</td>
+                                            <td>@mastery.QuestionsAttempted</td>
+                                            <td>@mastery.QuestionsCorrect</td>
+                                            <td><span class="badge @(percentage >= 80 ? "bg-success" : percentage >= 60 ? "bg-warning text-dark" : "bg-danger")">@percentage.ToString("F1")%</span></td>
+                                            <td>@mastery.CurrentDifficulty / 5</td>
+                                            <td>
+                                                <select class="form-control form-control-sm" name="minDiff_@domain.Key">
+                                                    @for (int d = 1; d <= 5; d++)
+                                                    {
+                                                        if (d == pref.MinDifficulty)
+                                                        {
+                                                            <option value="@d" selected>@d</option>
+                                                        }
+                                                        else
+                                                        {
+                                                            <option value="@d">@d</option>
+                                                        }
+                                                    }
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-sm btn-primary">Save Preferences</button>
+                            <span class="text-muted small ms-2">Unchecked domains will not generate questions. Min difficulty excludes easier questions.</span>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>

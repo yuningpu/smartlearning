@@ -21,6 +21,8 @@ public class User
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public List<DomainMastery> DomainMastery { get; set; } = new();
+    // Per-domain question preferences (include/exclude + minimum difficulty).
+    public List<DomainPreference> DomainPreferences { get; set; } = new();
 }
 
 public class DomainMastery
@@ -31,4 +33,11 @@ public class DomainMastery
     public int CurrentDifficulty { get; set; } = 1; // 1-5 scale
     public double MasteryScore { get; set; } // 0.0 to 1.0
     public DateTime LastUpdated { get; set; } = DateTime.UtcNow;
+}
+
+public class DomainPreference
+{
+    public string Domain { get; set; } = string.Empty;
+    public bool IsEnabled { get; set; } = true;
+    public int MinDifficulty { get; set; } = 1; // 1-5; questions below this are excluded
 }
