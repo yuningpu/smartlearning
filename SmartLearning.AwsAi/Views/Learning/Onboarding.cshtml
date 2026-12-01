@@ -60,7 +60,7 @@
 
                         <div class="form-group mb-3">
                             <label>Prior AWS Certifications</label>
-                            @foreach (var cert in new[] { "Cloud Practitioner", "Solutions Architect Associate", "Developer Associate", "SysOps Administrator", "Security Specialty", "Machine Learning Specialty", "Advanced Networking Specialty", "Data Analytics Specialty" })
+                            @foreach (var cert in new[] { "Cloud Practitioner", "Solutions Architect Associate", "Developer Associate", "SysOps Administrator Associate", "Security Specialty", "Machine Learning Specialty", "Advanced Networking Specialty", "Data Analytics Specialty", "Solutions Architect Professional", "DevOps Engineer Professional" })
                             {
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="@("cert" + cert.Replace(" ", ""))" name="priorCertificates" value="@cert" />

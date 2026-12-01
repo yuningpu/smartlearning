@@ -108,10 +108,11 @@
                                                     data-references="@(System.Text.Json.JsonSerializer.Serialize(q.References ?? new List<ReferenceLink>()))">
                                                 Check Answer
                                             </button>
+                                            <span class="badge bg-primary ms-2">Difficulty @q.Difficulty / 5</span>
                                             <span id="status-@q.Id" class="badge bg-success ms-2 d-none">Answered ✓</span>
                                         </div>
                                         <div class="card-footer text-muted small">
-                                            Difficulty @q.Difficulty / 5 • @q.Source
+                                            @q.Source
                                         </div>
                                     </div>
                                 </div>

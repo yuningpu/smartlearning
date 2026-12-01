@@ -10,6 +10,7 @@ public interface IUserRepository
 {
     Task<User?> GetByIdAsync(string userId);
     Task<User?> GetByEmailAsync(string email);
+    Task<User?> GetByUsernameAsync(string username);
     Task UpsertAsync(User user);
 }
 
@@ -32,6 +33,16 @@ public class UserRepository : IUserRepository
         var results = await _db.ScanAsync<User>(new List<ScanCondition>
         {
             new(nameof(User.Email), ScanOperator.Equal, email)
+        }).GetRemainingAsync();
+
+        return results.FirstOrDefault();
+    }
+
+    public async Task<User?> GetByUsernameAsync(string username)
+    {
+        var results = await _db.ScanAsync<User>(new List<ScanCondition>
+        {
+            new(nameof(User.Username), ScanOperator.Equal, username)
         }).GetRemainingAsync();
 
         return results.FirstOrDefault();

@@ -11,10 +11,12 @@ namespace SmartLearning.AwsAi.Controllers;
 public class AccountController : Controller
 {
     private readonly IUserRepository _userRepository;
+    private readonly IAppLog _log;
 
-    public AccountController(IUserRepository userRepository)
+    public AccountController(IUserRepository userRepository, IAppLog log)
     {
         _userRepository = userRepository;
+        _log = log;
     }
 
     [HttpGet]
@@ -22,14 +24,17 @@ public class AccountController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(string email, string password)
+    public async Task<IActionResult> Login(string username, string password)
     {
-        var user = await _userRepository.GetByEmailAsync(email);
+        var user = await _userRepository.GetByUsernameAsync(username);
         if (user == null || !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
         {
-            ModelState.AddModelError(string.Empty, "Invalid email or password.");
+            _log.Warn("Auth", $"Failed login attempt for username {username}", "Invalid credentials");
+            ModelState.AddModelError(string.Empty, "Invalid username or password.");
             return View();
         }
+
+        _log.Info("Auth", $"User logged in: {user.Email} ({user.Name})", $"UserId={user.Id}");
 
         var claims = new List<Claim>
         {
@@ -54,10 +59,17 @@ public class AccountController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(string email, string name, string password)
+    public async Task<IActionResult> Register(string username, string email, string name, string password)
     {
+        if (await _userRepository.GetByUsernameAsync(username) != null)
+        {
+            _log.Warn("Auth", $"Registration rejected: username already taken {username}");
+            ModelState.AddModelError(string.Empty, "Username already taken.");
+            return View();
+        }
         if (await _userRepository.GetByEmailAsync(email) != null)
         {
+            _log.Warn("Auth", $"Registration rejected: email already registered {email}");
             ModelState.AddModelError(string.Empty, "Email already registered.");
             return View();
         }
@@ -65,10 +77,13 @@ public class AccountController : Controller
         var user = new User
         {
             Email = email,
+            Username = username,
             Name = name,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
         };
         await _userRepository.UpsertAsync(user);
+
+        _log.Info("Auth", $"New user registered: {user.Email} ({user.Name})", $"UserId={user.Id}");
 
         await HttpContext.SignInAsync("Cookies", new ClaimsPrincipal(new ClaimsIdentity(new[]
         {
@@ -107,6 +122,10 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
+        var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "unknown";
+        var name = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "unknown";
+        _log.Info("Auth", $"User logged out: {email} ({name})");
+
         await HttpContext.SignOutAsync("Cookies");
         return RedirectToAction("Index", "Home");
     }

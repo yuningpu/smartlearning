@@ -71,9 +71,10 @@
                                             <span class="badge @(q.IsCorrect ? "bg-success" : "bg-danger")">
                                                 @(q.IsCorrect ? "Correct ✅" : "Incorrect ❌")
                                             </span>
+                                            <span class="badge bg-info ms-2">Difficulty @q.Difficulty / 5</span>
                                         </div>
                                         <div class="card-footer text-muted small">
-                                            Answered @q.AnsweredAt?.ToString("g") • Difficulty @q.Difficulty / 5
+                                            Answered @q.AnsweredAt?.ToString("g") • @q.Source
                                         </div>
                                     </div>
                                 </div>

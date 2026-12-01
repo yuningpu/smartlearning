@@ -16,12 +16,14 @@ public class LearningController : Controller
     private readonly IUserRepository _userRepository;
     private readonly IQuestionService _questionService;
     private readonly IQuestionRepository _questionRepository;
+    private readonly IAppLog _log;
 
-    public LearningController(IUserRepository userRepository, IQuestionService questionService, IQuestionRepository questionRepository)
+    public LearningController(IUserRepository userRepository, IQuestionService questionService, IQuestionRepository questionRepository, IAppLog log)
     {
         _userRepository = userRepository;
         _questionService = questionService;
         _questionRepository = questionRepository;
+        _log = log;
     }
 
     [HttpPost]
@@ -35,6 +37,8 @@ public class LearningController : Controller
 
         user.SelectedAiProvider = provider;
         await _userRepository.UpsertAsync(user);
+
+        _log.Info("Settings", $"User switched AI provider to {provider}", $"UserId={user.Id}");
 
         // Refresh the auth cookie with the new claim
         var claims = new List<Claim>(User.Claims.Where(c => c.Type != "SelectedAiProvider"))
@@ -83,6 +87,8 @@ public class LearningController : Controller
         user.HasCompletedOnboarding = true;
         await _userRepository.UpsertAsync(user);
 
+        _log.Info("Onboarding", $"User completed onboarding: {user.Email}", $"UserId={user.Id}, Cert={user.SelectedCertificationKey}, ExpLevel={user.ExperienceLevel}");
+
         return RedirectToAction("Dashboard", "Learning");
     }
 
@@ -107,12 +113,9 @@ public class LearningController : Controller
             .Where(q => q.IsAnswered && q.IsCorrect)
             .Select(q => q.QuestionText)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var existingTexts = existingQuestions
-            .Select(q => q.QuestionText)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var showableExisting = existingQuestions
-            .Where(q => !correctlyAnsweredIds.Contains(q.Id) && !correctlyAnsweredTexts.Contains(q.QuestionText))
+            .Where(q => !correctlyAnsweredIds.Contains(q.Id))
             .ToList();
 
         var questions = new List<Question>();
@@ -123,43 +126,57 @@ public class LearningController : Controller
             .GroupBy(q => q.Domain)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        // Generate new questions only for domains that don't have any showable ones yet.
+        // Generate fresh questions for domains that don't have any showable ones yet.
+        var generatedTexts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var domain in certification.Domains)
         {
             var hasShowable = domainsWithShowable.TryGetValue(domain.Key, out var count) && count > 0;
             if (hasShowable) continue;
 
             var domainContext = $"User has experience with: {string.Join(", ", user.AwsServicesExposed)}, prior certs: {string.Join(", ", user.PriorCerts)}, experience level: {user.ExperienceLevel}.";
+            int startDifficulty = user.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key)?.CurrentDifficulty ?? 1;
+
             Question? generated = null;
-            try
+            // Try the user's current difficulty first, then harder ones, so mastered users get fresh questions.
+            for (int diff = startDifficulty; diff <= 5; diff++)
             {
-                generated = await _questionService.GenerateQuestionAsync(domain.Key, user.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key)?.CurrentDifficulty ?? 1, domainContext);
-            }
-            catch
-            {
-                // AI provider unavailable (quota, network, etc.) -> fall back to mock question so the page still renders.
-                generated = null;
-            }
-            if (generated == null)
-            {
-                var mock = new MockAiProvider("OpenAI");
-                var mockContent = await mock.CompleteAsync("You are an expert AWS Certified AI Practitioner exam tutor.",
-                    BuildMockPrompt(domain.Key, user.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key)?.CurrentDifficulty ?? 1, domainContext));
-                using var doc = System.Text.Json.JsonDocument.Parse(mockContent);
-                var root = doc.RootElement;
-                generated = new Question
+                Question? candidate = null;
+                try
                 {
-                    Domain = domain.Key,
-                    Difficulty = user.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key)?.CurrentDifficulty ?? 1,
-                    QuestionText = root.GetProperty("question").GetString() ?? string.Empty,
-                    Options = root.GetProperty("options").EnumerateArray().Select(o => o.GetString() ?? string.Empty).ToList(),
-                    CorrectAnswer = root.GetProperty("correctAnswer").GetString() ?? string.Empty,
-                    Explanation = root.GetProperty("explanation").GetString() ?? string.Empty,
-                    Source = root.TryGetProperty("source", out var s) ? s.GetString() ?? "Mock" : "Mock",
-                    SourceReference = root.TryGetProperty("sourceReference", out var sr) ? sr.GetString() ?? string.Empty : string.Empty,
-                };
+                    candidate = await _questionService.GenerateQuestionAsync(domain.Key, diff, domainContext);
+                }
+                catch
+                {
+                    candidate = null;
+                }
+                if (candidate == null)
+                {
+                    var mock = new MockAiProvider("OpenAI");
+                    var mockContent = await mock.CompleteAsync("You are an expert AWS Certified AI Practitioner exam tutor.",
+                        BuildMockPrompt(domain.Key, diff, domainContext));
+                    using var doc = System.Text.Json.JsonDocument.Parse(mockContent);
+                    var root = doc.RootElement;
+                    candidate = new Question
+                    {
+                        Domain = domain.Key,
+                        Difficulty = diff,
+                        QuestionText = root.GetProperty("question").GetString() ?? string.Empty,
+                        Options = root.GetProperty("options").EnumerateArray().Select(o => o.GetString() ?? string.Empty).ToList(),
+                        CorrectAnswer = root.GetProperty("correctAnswer").GetString() ?? string.Empty,
+                        Explanation = root.GetProperty("explanation").GetString() ?? string.Empty,
+                        Source = root.TryGetProperty("source", out var s) ? s.GetString() ?? "Mock" : "Mock",
+                        SourceReference = root.TryGetProperty("sourceReference", out var sr) ? sr.GetString() ?? string.Empty : string.Empty,
+                    };
+                }
+                if (candidate != null && !correctlyAnsweredTexts.Contains(candidate.QuestionText) && generatedTexts.Add(candidate.QuestionText))
+                {
+                    generated = candidate;
+                    generated.Difficulty = diff;
+                    break;
+                }
             }
-            if (generated != null && !correctlyAnsweredTexts.Contains(generated.QuestionText) && !existingTexts.Contains(generated.QuestionText))
+
+            if (generated != null && generatedTexts.Add(generated.QuestionText))
             {
                 generated.UserId = user.Id;
                 generated.SourceReference = string.IsNullOrWhiteSpace(generated.SourceReference) ? string.Empty : generated.SourceReference;
@@ -174,6 +191,8 @@ public class LearningController : Controller
                 questions.Add(generated);
             }
         }
+
+        _log.Info("Dashboard", $"User viewed dashboard: {user.Email}", $"QuestionsGenerated={questions.Count}, Cert={certKey}");
 
         return View(new DashboardViewModel
         {
@@ -205,6 +224,55 @@ public class LearningController : Controller
             User = user,
             Questions = answeredQuestions,
             SelectedCertification = certification,
+        });
+    }
+
+    [HttpGet]
+    public IActionResult Logs()
+    {
+        var entries = _log.Entries;
+        return View(entries);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Coverage()
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var user = await _userRepository.GetByIdAsync(userId!);
+        if (user == null) return NotFound();
+
+        var certKey = user.SelectedCertificationKey ?? CertificationRegistry.Default.Key;
+        var certification = CertificationRegistry.Get(certKey) ?? CertificationRegistry.Default;
+
+        var coverage = certification.Domains.Select(domain =>
+        {
+            var mastery = user.DomainMastery.FirstOrDefault(m => m.Domain == domain.Key) ?? new DomainMastery { Domain = domain.Key };
+            var pct = mastery.QuestionsAttempted > 0 ? (double)mastery.QuestionsCorrect / mastery.QuestionsAttempted * 100 : 0;
+            var needsImprovement = mastery.QuestionsAttempted >= 3 && pct < 70;
+
+            return new CoverageDomainViewModel
+            {
+                Domain = domain,
+                DomainKey = domain.Key,
+                QuestionsAttempted = mastery.QuestionsAttempted,
+                QuestionsCorrect = mastery.QuestionsCorrect,
+                MasteryPercentage = pct,
+                MasteryScore = mastery.QuestionsAttempted > 0 ? mastery.MasteryScore : 0,
+                NeedsImprovement = needsImprovement,
+                Difficulty = mastery.CurrentDifficulty,
+            };
+        }).OrderByDescending(c => c.NeedsImprovement).ThenByDescending(c => c.MasteryPercentage).ToList();
+
+        return View(new CoverageViewModelContainer
+        {
+            User = user,
+            Certification = certification,
+            Coverage = coverage,
+            OverallAttempted = coverage.Sum(c => c.QuestionsAttempted),
+            OverallCorrect = coverage.Sum(c => c.QuestionsCorrect),
+            OverallPercentage = coverage.Count > 0 ? coverage.Average(c => c.MasteryPercentage) : 0,
         });
     }
 
@@ -255,6 +323,8 @@ public class LearningController : Controller
             }
             catch { /* best-effort persistence */ }
         }
+
+        _log.Info("Question", $"Generated next question for {domain} (difficulty {difficulty})", $"UserId={userId}, QuestionId={q?.Id}");
 
         return Json(new { question = q });
     }

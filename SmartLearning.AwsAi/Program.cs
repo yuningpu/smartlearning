@@ -63,6 +63,9 @@ else
 // Register question service (uses IAiProvider internally)
 builder.Services.AddSingleton<SmartLearning.AwsAi.Services.IQuestionService, SmartLearning.AwsAi.Services.QuestionService>();
 
+// Register in-memory application log (displayed on /Logs)
+builder.Services.AddSingleton<SmartLearning.AwsAi.Services.IAppLog, SmartLearning.AwsAi.Services.AppLogService>();
+
 var app = builder.Build();
 
 // Seed the test account into DynamoDB when using AWS (user tester / password).
@@ -78,11 +81,18 @@ if (useDynamoDb)
             await userRepo.UpsertAsync(new SmartLearning.AwsAi.Models.User
             {
                 Id = "test-user-001",
+                Username = "tester",
                 Email = "tester@smartlearning.local",
                 Name = "tester",
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"),
                 HasCompletedOnboarding = false,
             });
+        }
+        else if (string.IsNullOrWhiteSpace(existing.Username))
+        {
+            // Backfill Username on pre-existing tester records created before the Username field existed.
+            existing.Username = "tester";
+            await userRepo.UpsertAsync(existing);
         }
     }
     catch

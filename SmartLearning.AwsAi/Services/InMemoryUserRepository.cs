@@ -12,6 +12,7 @@ public class InMemoryUserRepository : IUserRepository
 {
     private readonly ConcurrentDictionary<string, User> _users = new();
     private readonly ConcurrentDictionary<string, string> _emailIndex = new();
+    private readonly ConcurrentDictionary<string, string> _usernameIndex = new();
 
     public InMemoryUserRepository()
     {
@@ -23,6 +24,7 @@ public class InMemoryUserRepository : IUserRepository
         var user = new User
         {
             Id = "test-user-001",
+            Username = "tester",
             Email = "tester@smartlearning.local",
             Name = "tester",
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"),
@@ -30,6 +32,7 @@ public class InMemoryUserRepository : IUserRepository
         };
         _users[user.Id] = user;
         _emailIndex[user.Email.ToLowerInvariant()] = user.Id;
+        _usernameIndex[user.Username.ToLowerInvariant()] = user.Id;
     }
 
     public Task<User?> GetByIdAsync(string userId)
@@ -48,10 +51,23 @@ public class InMemoryUserRepository : IUserRepository
         return Task.FromResult<User?>(null);
     }
 
+    public Task<User?> GetByUsernameAsync(string username)
+    {
+        if (_usernameIndex.TryGetValue(username.ToLowerInvariant(), out var id))
+        {
+            _users.TryGetValue(id, out var user);
+            return Task.FromResult<User?>(user);
+        }
+        return Task.FromResult<User?>(null);
+    }
+
     public Task UpsertAsync(User user)
     {
         _users[user.Id] = user;
-        _emailIndex[user.Email.ToLowerInvariant()] = user.Id;
+        if (!string.IsNullOrWhiteSpace(user.Email))
+            _emailIndex[user.Email.ToLowerInvariant()] = user.Id;
+        if (!string.IsNullOrWhiteSpace(user.Username))
+            _usernameIndex[user.Username.ToLowerInvariant()] = user.Id;
         return Task.CompletedTask;
     }
 }

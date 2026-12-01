@@ -1,0 +1,93 @@
+@model SmartLearning.AwsAi.Models.CoverageViewModelContainer
+@{
+    ViewData["Title"] = "Coverage";
+}
+
+<div class="container mt-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2>Exam Coverage</h2>
+            <p class="text-muted">Mastery per domain for <strong>@Model.Certification.Name</strong> (@Model.Certification.Provider).</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a class="btn btn-primary" asp-action="Dashboard">Back to Dashboard</a>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Overall Mastery</h5>
+                    <span class="badge @(Model.OverallPercentage >= 70 ? "bg-success" : Model.OverallPercentage >= 50 ? "bg-warning" : "bg-danger")">
+                        @Math.Round(Model.OverallPercentage, 1)% Mastery
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:28%">Exam Domain</th>
+                                    <th style="width:10%">Weight</th>
+                                    <th style="width:10%">Attempted</th>
+                                    <th style="width:10%">Correct</th>
+                                    <th style="width:15%">Mastery</th>
+                                    <th style="width:10%">Difficulty</th>
+                                    <th style="width:22%">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var c in Model.Coverage)
+                                {
+                                    <tr class="@(c.NeedsImprovement ? "table-danger" : "")">
+                                        <td>@c.Domain.Title</td>
+                                        <td>@c.Domain.Weight%</td>
+                                        <td>@c.QuestionsAttempted</td>
+                                        <td>@c.QuestionsCorrect</td>
+                                        <td><span class="badge @(c.MasteryPercentage >= 70 ? "bg-success" : c.MasteryPercentage >= 50 ? "bg-warning" : "bg-danger")">@Math.Round(c.MasteryPercentage, 1)%</span></td>
+                                        <td>@c.Difficulty / 5</td>
+                                        <td>
+                                            @if (c.NeedsImprovement)
+                                            {
+                                                <span class="badge bg-danger">Needs Improvement</span>
+                                            }
+                                            else if (c.QuestionsAttempted == 0)
+                                            {
+                                                <span class="badge bg-secondary text-dark">Not Attempted</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success">On Track</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Coverage.Any(c => c.NeedsImprovement))
+    {
+        <div class="card mt-4">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0">⚠️ Areas Needing Improvement</h5>
+            </div>
+            <div class="card-body">
+                <p class="mb-3">Focus your study on these domains where mastery is below 70% after at least 3 attempts:</p>
+                <ul class="list-group list-group-flush mb-0">
+                    @foreach (var c in Model.Coverage.Where(c => c.NeedsImprovement))
+                    {
+                        <li class="list-group-item">
+                            <strong>@c.Domain.Title</strong> — @Math.Round(c.MasteryPercentage, 1)% mastery (@c.QuestionsCorrect/@c.QuestionsAttempted correct)
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+</div>

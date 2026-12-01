@@ -1,0 +1,73 @@
+@model IReadOnlyList<SmartLearning.AwsAi.Services.LogEntry>
+@{
+    ViewData["Title"] = "Application Log";
+}
+
+<div class="container mt-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2>Application Log <span class="badge bg-secondary">@Model.Count entries</span></h2>
+            <p class="text-muted">Recent application events (newest first). Stored in-memory; cleared on restart.</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a class="btn btn-outline-secondary" asp-action="Dashboard">Back to Dashboard</a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-light d-flex justify-content-between align-items-wrap">
+                    <span class="small text-muted">Level &nbsp;|&nbsp; Category &nbsp;|&nbsp; Time (UTC)</span>
+                </div>
+                <div class="card-body p-0">
+                    @if (!Model.Any())
+                    {
+                        <div class="text-center py-4 text-muted">
+                            No log entries yet. Take some actions on the Dashboard to generate logs.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width:17%">Time (UTC)</th>
+                                        <th style="width:10%">Level</th>
+                                        <th style="width:16%">Category</th>
+                                        <th>Message</th>
+                                        <th style="width:22%">Detail</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var e in Model)
+                                    {
+                                        <tr class="logs-table-row @(e.Level == "ERROR" ? "table-danger" : e.Level == "WARN" ? "table-warning" : "")">
+                                            <td>@e.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                            <td>
+                                                <span class="badge @(e.Level switch { "ERROR" => "bg-danger", "WARN" => "bg-warning", _ => "bg-info" })">@e.Level</span>
+                                            </td>
+                                            <td><span class="text-monospace small">@e.Category</span></td>
+                                            <td>@e.Message</td>
+                                            <td>
+                                                @if (!string.IsNullOrWhiteSpace(e.Detail))
+                                                {
+                                                    <span class="text-monospace small text-truncate" style="max-width:260px;" title="@e.Detail">@e.Detail</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">—</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -12,11 +12,13 @@ public class AnswerController : ControllerBase
 {
     private readonly IUserRepository _userRepository;
     private readonly IQuestionRepository _questionRepository;
+    private readonly IAppLog _log;
 
-    public AnswerController(IUserRepository userRepository, IQuestionRepository questionRepository)
+    public AnswerController(IUserRepository userRepository, IQuestionRepository questionRepository, IAppLog log)
     {
         _userRepository = userRepository;
         _questionRepository = questionRepository;
+        _log = log;
     }
 
     [HttpPost("Check")]
@@ -91,6 +93,8 @@ public class AnswerController : ControllerBase
             try { await _questionRepository.MarkAnsweredAsync(questionId, userAnswer ?? string.Empty, isCorrect); }
             catch { /* DynamoDB question table may not exist yet; progress is still saved on the user. */ }
         }
+
+        _log.Info("Answer", $"User answered {(isCorrect ? "correctly" : "incorrectly")}: domain={domain} difficulty={difficulty}", $"UserId={userId}, Correct={isCorrect}");
 
         return Ok(new
         {

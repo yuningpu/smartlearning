@@ -64,3 +64,31 @@ public static class CertificationRegistry
     public static IReadOnlyList<CertDomain> DomainsFor(string certKey) =>
         Get(certKey)?.Domains ?? Default.Domains;
 }
+
+/// <summary>
+/// Coverage view for one domain in the Coverage page.
+/// </summary>
+public class CoverageDomainViewModel
+{
+    public CertDomain Domain { get; set; } = new();
+    public string DomainKey { get; set; } = string.Empty;
+    public int QuestionsAttempted { get; set; }
+    public int QuestionsCorrect { get; set; }
+    public double MasteryPercentage { get; set; }
+    public double MasteryScore { get; set; }
+    public int Difficulty { get; set; }
+    public bool NeedsImprovement { get; set; }
+}
+
+/// <summary>
+/// View model for the Coverage page showing per-domain mastery and areas needing improvement.
+/// </summary>
+public class CoverageViewModelContainer
+{
+    public User User { get; set; } = new();
+    public Certification Certification { get; set; } = CertificationRegistry.Default;
+    public List<CoverageDomainViewModel> Coverage { get; set; } = new();
+    public int OverallAttempted { get; set; }
+    public int OverallCorrect { get; set; }
+    public double OverallPercentage { get; set; }
+}

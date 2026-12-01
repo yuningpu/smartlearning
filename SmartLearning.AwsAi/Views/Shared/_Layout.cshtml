@@ -9,67 +9,110 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/SmartLearning.AwsAi.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">SmartLearning.AwsAi</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+<body class="@(ViewData["FullWidth"] as bool? == true ? "no-sidebar" : "d-flex")">
+    @if (ViewData["FullWidth"] as bool? != true)
+    {
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-brand p-4 text-center">
+                <a asp-area="" asp-controller="Home" asp-action="Index" class="text-decoration-none d-flex flex-column align-items-center">
+                    <span class="sidebar-icon">🚀</span>
+                    <span class="brand-text">SmartLearning</span>
+                    <span class="brand-sub">AWS AI Practitioner</span>
+                </a>
+            </div>
+            <div class="sidebar-nav p-3">
+                <ul class="nav flex-column">
+                    <li class="nav-item mb-1">
+                        <a class="nav-link @(ViewData["ActivePage"] == "Home" ? "active" : "")" asp-area="" asp-controller="Home" asp-action="Index">
+                            <span class="nav-icon">🏠</span> Home
+                        </a>
+                    </li>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <li class="nav-item mb-1">
+                            <a class="nav-link @(ViewData["ActivePage"] == "Dashboard" ? "active" : "")" asp-area="" asp-controller="Learning" asp-action="Dashboard">
+                                <span class="nav-icon">📊</span> Dashboard
+                            </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                        <li class="nav-item mb-1">
+                            <a class="nav-link @(ViewData["ActivePage"] == "Coverage" ? "active" : "")" asp-area="" asp-controller="Learning" asp-action="Coverage">
+                                <span class="nav-icon">🗺️</span> Coverage
+                            </a>
                         </li>
-                    </ul>
-                    <ul class="navbar-nav">
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="nav-item">
-                                <span class="nav-link text-dark">Hello, @User.Identity.Name</span>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Learning" asp-action="Dashboard">Dashboard</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Learning" asp-action="Review">Review</a>
-                            </li>
-                            <li class="nav-item">
-                                <form asp-controller="Account" asp-action="Logout" method="post">
-                                    <button type="submit" class="btn btn-link nav-link text-dark p-0">Logout</button>
-                                </form>
-                            </li>
-                        }
-                        else
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Account" asp-action="Login">Login</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Account" asp-action="Register">Register</a>
-                            </li>
-                        }
-                    </ul>
-                </div>
+                        <li class="nav-item mb-1">
+                            <a class="nav-link @(ViewData["ActivePage"] == "Review" ? "active" : "")" asp-area="" asp-controller="Learning" asp-action="Review">
+                                <span class="nav-icon">📝</span> Review Answered
+                            </a>
+                        </li>
+                        <li class="nav-item mb-1">
+                            <a class="nav-link @(ViewData["ActivePage"] == "Logs" ? "active" : "")" asp-area="" asp-controller="Learning" asp-action="Logs">
+                                <span class="nav-icon">🪵</span> Logs
+                            </a>
+                        </li>
+                        <li class="nav-item mb-1 mt-4 border-top pt-3">
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                <button type="submit" class="nav-link text-danger py-2 border-0 bg-transparent w-100 text-start">
+                                    <span class="nav-icon">🚪</span> Logout
+                                </button>
+                            </form>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="nav-item mb-1">
+                            <a class="nav-link @(ViewData["ActivePage"] == "Login" ? "active" : "")" asp-area="" asp-controller="Account" asp-action="Login">
+                                <span class="nav-icon">🔑</span> Login
+                            </a>
+                        </li>
+                        <li class="nav-item mb-1">
+                            <a class="nav-link @(ViewData["ActivePage"] == "Register" ? "active" : "")" asp-area="" asp-controller="Account" asp-action="Register">
+                                <span class="nav-icon">📝</span> Register
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <div class="sidebar-footer p-3 text-center">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <div class="text-muted small">
+                        <div class="fw-bold">@User.Identity.Name</div>
+                        <div>Preparing for: AWS AI Practitioner</div>
+                    </div>
+                }
             </div>
         </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
+    }
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - SmartLearning.AwsAi - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <!-- Main content -->
+    <main class="@(ViewData["FullWidth"] as bool? == true ? "flex-grow-1" : "flex-grow-1")" role="main" style="@(ViewData["FullWidth"] as bool? == true ? "margin-left: 0;" : "")">
+        <header class="page-header mb-4 d-flex justify-content-between align-items-center">
+            <h1 class="page-title m-0">@ViewData["Title"]</h1>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <div class="d-flex gap-2">
+                    <form asp-area="" asp-controller="Learning" asp-action="SetAiProvider" method="post" class="d-inline">
+                        <input type="hidden" name="provider" value="OpenAI" />
+                        <button type="submit" class="btn btn-sm btn-outline-primary">OpenAI</button>
+                    </form>
+                    <form asp-area="" asp-controller="Learning" asp-action="SetAiProvider" method="post" class="d-inline">
+                        <input type="hidden" name="provider" value="Anthropic" />
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Claude</button>
+                    </form>
+                    <form asp-area="" asp-controller="Learning" asp-action="SetAiProvider" method="post" class="d-inline">
+                        <input type="hidden" name="provider" value="Google" />
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Gemini</button>
+                    </form>
+                </div>
+            }
+        </header>
+
+        <div class="container-fluid px-4">
+            @RenderBody()
         </div>
-    </footer>
+    </main>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
