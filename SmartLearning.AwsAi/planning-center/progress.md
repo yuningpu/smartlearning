@@ -53,9 +53,13 @@ aws dynamodb create-table --table-name SmartLearningQuestions --attribute-defini
 
 ## Remaining (optional polish)
 
-- ⚙️ **Secrets / env vars**: API keys currently in `appsettings.json` — consider moving to `dotnet user-secrets` so they aren't committed.
-- ✨ **UI polish**: Card disable/enable on answer + answer feedback modal done. Loading states/spinners and toast notifications optional.
-- 📜 **Question review history**: `QuestionRepository.GetByUserAsync` exists but isn't yet wired into a review page (questions currently regenerated each dashboard load).
+- ⚙️ **Secrets / env vars**: DONE — `appsettings.json` is gitignored; `appsettings.example.json` provides a safe template with placeholder values. API keys must be supplied locally (user-secrets/env vars) before running.
+- ✨ **UI polish**: DONE — cards disable/enable on answer + answer feedback modal. Loading states/spinners and toast notifications optional.
+- 📜 **Question review history page**: NOT done (optional). `QuestionRepository.GetByUserAsync` exists but isn't wired into a UI page.
+
+## GitHub
+
+Pushed to https://github.com/yuningpu/smartlearning (master branch). `appsettings.json` (real keys) is gitignored and NOT in the repo — contributors must supply their own keys via `appsettings.example.json` or user-secrets.
 
 ## Files changed since start
 
