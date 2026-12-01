@@ -13,6 +13,7 @@
             <form asp-action="Onboarding" method="get" class="d-inline me-2">
                 <button type="submit" class="btn btn-outline-secondary">Update Profile</button>
             </form>
+            <a class="btn btn-outline-info me-2" asp-action="Review">Review Answered</a>
 
             <form id="aiProviderForm" class="d-inline">
                 <label class="form-label me-1 small">AI Model:</label>
@@ -166,36 +167,36 @@
             }
 
             function buildCardHtml(q) {
-                const refs = q.References || [];
+                const refs = q.references || [];
                 let optionsHtml = '';
-                for (let i = 0; i < (q.Options || []).length && i < 4; i++) {
+                for (let i = 0; i < (q.options || []).length && i < 4; i++) {
                     optionsHtml += `
 <li class="list-group-item border-0 p-2">
     <label class="form-check-label d-block mb-0">
-        <input type="radio" name="answer${q.Id}" value="${i}" class="form-check-input me-2" /> ${escapeHtml(q.Options[i])}
+        <input type="radio" name="answer${q.id}" value="${i}" class="form-check-input me-2" /> ${escapeHtml(q.options[i])}
     </label>
 </li>`;
                 }
                 return `
 <div class="card-body">
-    <h6 class="text-muted">${escapeHtml(q.Domain)}</h6>
-    <h5 class="card-title">${escapeHtml(q.QuestionText)}</h5>
+    <h6 class="text-muted">${escapeHtml(q.domain)}</h6>
+    <h5 class="card-title">${escapeHtml(q.questionText)}</h5>
     <ol class="list-group list-group-flush mb-3">${optionsHtml}</ol>
     <button type="button" class="btn btn-sm btn-primary submit-answer"
-            data-question-id="${q.Id}"
-            data-domain="${q.Domain}"
-            data-difficulty="${q.Difficulty}"
-            data-correct="${escapeHtml(q.CorrectAnswer)}"
-            data-explanation="${escapeHtml(q.Explanation)}"
-            data-source="${escapeHtml(q.Source)}"
-            data-source-ref="${escapeHtml(q.SourceReference)}"
+            data-question-id="${q.id}"
+            data-domain="${q.domain}"
+            data-difficulty="${q.difficulty}"
+            data-correct="${escapeHtml(q.correctAnswer)}"
+            data-explanation="${escapeHtml(q.explanation)}"
+            data-source="${escapeHtml(q.source)}"
+            data-source-ref="${escapeHtml(q.sourceReference)}"
             data-references='${JSON.stringify(refs)}'>
         Check Answer
     </button>
-    <span id="status-${q.Id}" class="badge bg-success ms-2 d-none">Answered ✓</span>
+    <span id="status-${q.id}" class="badge bg-success ms-2 d-none">Answered ✓</span>
 </div>
 <div class="card-footer text-muted small">
-    Difficulty ${q.Difficulty} / 5 • ${escapeHtml(q.Source)}
+    Difficulty ${q.difficulty} / 5 • ${escapeHtml(q.source)}
 </div>`;
             }
 
@@ -276,7 +277,7 @@
                             if (data.references && data.references.length > 0) {
                                 html += '<div class="mb-3"><strong>Further Reading:</strong><ul>';
                                 data.references.forEach(ref => {
-                                    html += `<li><a href="${escapeHtml(ref.Url)}" target="_blank">${escapeHtml(ref.Title)}</a></li>`;
+                                    html += `<li><a href="${escapeHtml(ref.url)}" target="_blank">${escapeHtml(ref.title)}</a></li>`;
                                 });
                                 html += '</ul></div>';
                             }

@@ -48,6 +48,10 @@ appsettings.*.json
 appsettings.local.json
 secrets.json
 
+# Stray memory file accidentally created in project root
+**/*MEMORY.md
+**/C:*MEMORY.md
+
 # =================
 # Operating system
 # =================

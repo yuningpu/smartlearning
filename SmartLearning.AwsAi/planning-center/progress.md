@@ -11,7 +11,8 @@ Status: ALL requirement features implemented and end-to-end verified with real A
 - ✅ **Authentication**: Cookie-based auth with Register/Login/Logout (`AccountController`, views). Password hashing via BCrypt.
 - ✅ **Test account**: `tester` / `password` (email `tester@smartlearning.local`) seeded into DynamoDB on startup (or kept in `InMemoryUserRepository` when no AWS keys).
 - ✅ **Onboarding flow**: Questionnaire for AWS service exposure, prior certs, experience level, certification dropdown (`LearningController` Onboarding + view).
-- ✅ **Dashboard**: Per-domain mastery table (attempted, correct, %, difficulty), per-certification grouping, AI-generated questions saved to DynamoDB on load.
+- ✅ **Dashboard**: Per-domain mastery table (attempted, correct, %, difficulty), per-certification grouping, AI-generated questions saved to DynamoDB on load. Correctly-answered questions excluded (no repeats).
+- ✅ **Review page**: New `Review` action + view showing all answered questions (correct/incorrect) with explanations and reference links. Linked from Dashboard + layout nav.
 - ✅ **AI Question Generation**: `IQuestionService` + `QuestionService` using `IAiProvider` abstraction. Supports OpenAI (ChatGPT, default), Anthropic (Claude), Google (Gemini) via HttpClient REST APIs. JSON-structured prompts, source attribution ("Generated"), sourceReference, reference links. Falls back to `MockAiProvider` when provider fails (quota/network).
 - ✅ **AI provider per-user**: `IAiProviderFactory` resolves provider by name with per-user persistence via `SelectedAiProvider` claim stored in cookie + User model. UI switch on Dashboard lets user change provider (OpenAI/Anthropic/Google).
 - ✅ **Adaptive Difficulty**: `AnswerController.Submit` tracks per-domain stats (`DomainMastery`: attempted, correct, mastery score, difficulty 1–5). Bumps difficulty up after >80% accuracy over 5+ questions, down after <40%.
@@ -55,7 +56,12 @@ aws dynamodb create-table --table-name SmartLearningQuestions --attribute-defini
 
 - ⚙️ **Secrets / env vars**: DONE — `appsettings.json` is gitignored; `appsettings.example.json` provides a safe template with placeholder values. API keys must be supplied locally (user-secrets/env vars) before running.
 - ✨ **UI polish**: DONE — cards disable/enable on answer + answer feedback modal. Loading states/spinners and toast notifications optional.
-- 📜 **Question review history page**: NOT done (optional). `QuestionRepository.GetByUserAsync` exists but isn't wired into a UI page.
+- 📜 **Question review history page**: DONE — `Review` action + view wired up, linked from Dashboard and layout nav.
+ 
+Bugs fixed this session:
+- NextQuestion empty-card bug: ASP.NET Core `Json()` serializes camelCase; JS read PascalCase (`q.Domain` etc.) → `undefined` → empty card. Fixed all JS property access to camelCase.
+- Reference links rendered "undefined": `ref.Url`/`ref.Title` → `ref.url`/`ref.title` (camelCase).
+- Correctly-answered questions repeated on dashboard: added ID + question-text dedupe so they never reappear.
 
 ## GitHub
 

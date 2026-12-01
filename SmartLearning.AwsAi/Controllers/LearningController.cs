@@ -96,9 +96,39 @@ public class LearningController : Controller
         var certKey = user.SelectedCertificationKey ?? CertificationRegistry.Default.Key;
         var certification = CertificationRegistry.Get(certKey) ?? CertificationRegistry.Default;
 
+        // Load existing questions for this user so we don't repeat correctly answered ones.
+        var existingQuestions = await _questionRepository.GetByUserAsync(userId);
+
+        var correctlyAnsweredIds = existingQuestions
+            .Where(q => q.IsAnswered && q.IsCorrect)
+            .Select(q => q.Id)
+            .ToHashSet();
+        var correctlyAnsweredTexts = existingQuestions
+            .Where(q => q.IsAnswered && q.IsCorrect)
+            .Select(q => q.QuestionText)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var existingTexts = existingQuestions
+            .Select(q => q.QuestionText)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var showableExisting = existingQuestions
+            .Where(q => !correctlyAnsweredIds.Contains(q.Id) && !correctlyAnsweredTexts.Contains(q.QuestionText))
+            .ToList();
+
         var questions = new List<Question>();
+        questions.AddRange(showableExisting);
+
+        // Determine which domains already have showable questions.
+        var domainsWithShowable = showableExisting
+            .GroupBy(q => q.Domain)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        // Generate new questions only for domains that don't have any showable ones yet.
         foreach (var domain in certification.Domains)
         {
+            var hasShowable = domainsWithShowable.TryGetValue(domain.Key, out var count) && count > 0;
+            if (hasShowable) continue;
+
             var domainContext = $"User has experience with: {string.Join(", ", user.AwsServicesExposed)}, prior certs: {string.Join(", ", user.PriorCerts)}, experience level: {user.ExperienceLevel}.";
             Question? generated = null;
             try
@@ -129,7 +159,7 @@ public class LearningController : Controller
                     SourceReference = root.TryGetProperty("sourceReference", out var sr) ? sr.GetString() ?? string.Empty : string.Empty,
                 };
             }
-            if (generated != null)
+            if (generated != null && !correctlyAnsweredTexts.Contains(generated.QuestionText) && !existingTexts.Contains(generated.QuestionText))
             {
                 generated.UserId = user.Id;
                 generated.SourceReference = string.IsNullOrWhiteSpace(generated.SourceReference) ? string.Empty : generated.SourceReference;
@@ -149,6 +179,31 @@ public class LearningController : Controller
         {
             User = user,
             Questions = questions,
+            SelectedCertification = certification,
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Review()
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var user = await _userRepository.GetByIdAsync(userId!);
+        if (user == null) return NotFound();
+
+        var certKey = user.SelectedCertificationKey ?? CertificationRegistry.Default.Key;
+        var certification = CertificationRegistry.Get(certKey) ?? CertificationRegistry.Default;
+
+        var answeredQuestions = (await _questionRepository.GetByUserAsync(userId ?? string.Empty))
+            .Where(q => q.IsAnswered)
+            .OrderByDescending(q => q.AnsweredAt)
+            .ToList();
+
+        return View(new ReviewViewModel
+        {
+            User = user,
+            Questions = answeredQuestions,
             SelectedCertification = certification,
         });
     }

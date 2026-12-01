@@ -1,0 +1,87 @@
+@model ReviewViewModel
+@{
+    ViewData["Title"] = "Review";
+}
+
+<div class="container mt-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2>Review <span class="badge bg-info">@Model.Questions.Count</span></h2>
+            <p class="text-muted">Your answered questions for <strong>@Model.SelectedCertification.Name</strong> (@Model.SelectedCertification.Provider).</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a class="btn btn-primary" asp-action="Dashboard">Back to Dashboard</a>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Answered Questions</h5>
+                    <span class="badge bg-success">@Model.Questions.Count(q => q.IsCorrect) Correct</span>
+                    <span class="badge bg-danger">@Model.Questions.Count(q => !q.IsCorrect) Incorrect</span>
+                </div>
+                <div class="card-body">
+                    @if (!Model.Questions.Any())
+                    {
+                        <div class="text-center py-4">
+                            <p class="text-muted">No answered questions yet. Take the challenge on the Dashboard first!</p>
+                            <a class="btn btn-primary" asp-action="Dashboard">Go to Dashboard</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="row g-3">
+                            @foreach (var q in Model.Questions)
+                            {
+                                <div class="col-md-4 col-sm-6">
+                                    <div class="card h-100">
+                                        <div class="card-body">
+                                            <h6 class="text-muted">@ExamDomains.TitleFor(q.Domain) • @q.Source</h6>
+                                            <h5 class="card-title">@q.QuestionText</h5>
+
+                                            <div class="mb-2">
+                                                <strong>Your answer:</strong> <span class="@(q.IsCorrect ? "text-success" : "text-danger")">@q.UserAnswer</span>
+                                            </div>
+                                            <div class="mb-2">
+                                                <strong>Correct answer:</strong> <span class="text-success">@q.CorrectAnswer</span>
+                                            </div>
+
+                                            @if (!string.IsNullOrWhiteSpace(q.Explanation))
+                                            {
+                                                <div class="mb-2">
+                                                    <strong>Explanation:</strong> @q.Explanation
+                                                </div>
+                                            }
+
+                                            @if (q.References != null && q.References.Any())
+                                            {
+                                                <div class="mb-2">
+                                                    <strong>Further Reading:</strong>
+                                                    <ul class="list-unstyled small">
+                                                        @foreach (var refLink in q.References)
+                                                        {
+                                                            <li><a href="@refLink.Url" target="_blank">@refLink.Title</a></li>
+                                                        }
+                                                    </ul>
+                                                </div>
+                                            }
+
+                                            <span class="badge @(q.IsCorrect ? "bg-success" : "bg-danger")">
+                                                @(q.IsCorrect ? "Correct ✅" : "Incorrect ❌")
+                                            </span>
+                                        </div>
+                                        <div class="card-footer text-muted small">
+                                            Answered @q.AnsweredAt?.ToString("g") • Difficulty @q.Difficulty / 5
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
